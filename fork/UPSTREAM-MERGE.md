@@ -54,6 +54,13 @@ Install dependencies inside the worktree with a workspace-local store
 (`pnpm install --store-dir .worktrees/.pnpm-store`); the default store lives
 outside the sandbox and fails with `ERR_SQLITE_ERROR`.
 
+Run the pull with the toolchain the merged `package.json` declares: its
+`engines.node` and its `packageManager` pin. At the 2026-11-23 pull that is Node
+`^24.22.3 || >=26.13.1` and `pnpm@11.28.5`. A newer pnpm rewrites
+`package.json` and `pnpm-lock.yaml` during install, which looks like unrelated
+merge churn; `git checkout -- package.json pnpm-lock.yaml` after installing with
+the pinned version instead.
+
 ## Keep rule
 
 New work goes in `fork/`. Core edits are allowed only for the 33 file groups
