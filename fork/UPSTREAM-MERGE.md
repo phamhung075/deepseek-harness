@@ -3,6 +3,10 @@
 Practical playbook for merging `upstream/master` into `fork-migrate`. Read this
 before touching a pull; extend the history table at the end after every pull.
 
+`/offload-pull` runs this playbook step by step: its body is
+[commands/offload-pull.md](commands/offload-pull.md), installed as a personal
+command by symlinking it into `~/.claude/commands/`. Update both together.
+
 ## State
 
 - Fork base: `4b399c39a6` (upstream `dsh-v0.2.3-alpha.1`, pulled 2026-11-23). The
