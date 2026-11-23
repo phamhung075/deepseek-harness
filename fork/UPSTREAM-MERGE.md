@@ -5,25 +5,28 @@ before touching a pull; extend the history table at the end after every pull.
 
 ## State
 
-- Fork base: `1517a4dbca` (upstream `dsh-v0.2.1-alpha.4`). The base is the row
-  last added to the history table, also stated in [MIGRATION.md](MIGRATION.md).
-  Find it with `git merge-base fork-migrate upstream/master` while the branches
-  are still unmerged.
-- Last dry run: `fcc0ad4621`, upstream `0.2.2-rc.1`, 2026-11-04. 26 conflicted
-  files, 43 conflict hunks; aborted after 2 files resolved (see the table).
-- Worktree: `/home/daihu/w/dsh-fork-migrate`, branch `fork-migrate`.
-  Never merge in the live checkout `~/__projects__/deepseek-harness`; another
-  agent runs and serves the live GUI there. Do not restart the live GUI and do
-  not push from this branch.
+- Fork base: `4b399c39a6` (upstream `dsh-v0.2.3-alpha.1`, pulled 2026-11-23). The
+  base is the merged-in upstream tip, also stated in [MIGRATION.md](MIGRATION.md).
+  Find the previous base with `git log` on this file's history table.
+- Last pull: `4b399c39a6`, 2026-11-23. 32 conflicted files, 60 conflict hunks,
+  all resolved and verified (see the table).
+- Worktree: create one per pull, outside the live checkout. The 2026-11-23 pull
+  used `<repo>/.worktrees/pull-4b399c39a6` on branch `pull/upstream-4b399c39a6`,
+  because `.worktrees/` is already ignored and host sandboxing denied writes to
+  `~/w`. Never resolve conflicts in the live checkout
+  `~/__projects__/deepseek-harness`; another agent serves the live GUI there. Do
+  not restart the live GUI and do not push from this branch.
 
 ## Before
 
 ```sh
-cd /home/daihu/w/dsh-fork-migrate
+git worktree add -b pull/upstream-$(git rev-parse --short upstream/master) \
+  .worktrees/pull-$(git rev-parse --short upstream/master) deepseek-offload
+cd .worktrees/pull-*
 git status --short            # must be clean outside ignored node_modules/.proof
 git fetch upstream
 git rev-parse --short upstream/master
-git merge-base fork-migrate upstream/master   # expected: the recorded base
+git merge-base HEAD upstream/master   # expected: the recorded base
 ```
 
 Dry run first, on a throwaway branch and worktree. It costs a minute and tells
@@ -31,25 +34,29 @@ you the conflict set before the real merge:
 
 ```sh
 tip=$(git rev-parse --short upstream/master)
-git worktree add -b pull-check/$tip .pull-check HEAD
-cd .pull-check
+git worktree add -b pull-check/$tip .worktrees/pull-check-$tip deepseek-offload
+cd .worktrees/pull-check-$tip
 git merge --no-edit upstream/master
 git diff --name-only --diff-filter=U
 # inspect, resolve a sample, then either continue or abort:
 git merge --abort
-cd ..
-git worktree remove --force .pull-check
+cd -
+git worktree remove --force .worktrees/pull-check-$tip
 git branch -D pull-check/$tip
 ```
 
-For the real pull use the same worktree pattern with a branch you keep, e.g.
-`pull/upstream-$tip`, or merge directly on `fork-migrate` when the dry run is
-small. Commit in small steps: one commit per conflict group, then one for
-regenerated output, then one for the history table.
+Keep `.worktrees/` (already gitignored) rather than a path outside the
+repository: host sandboxing bounds writes to the workspace, and `/tmp` does not
+survive between commands. Commit in small steps: one commit per conflict group,
+then one for regenerated output, then one for the history table.
+
+Install dependencies inside the worktree with a workspace-local store
+(`pnpm install --store-dir .worktrees/.pnpm-store`); the default store lives
+outside the sandbox and fails with `ERR_SQLITE_ERROR`.
 
 ## Keep rule
 
-New work goes in `fork/`. Core edits are allowed only for the 34 file groups
+New work goes in `fork/`. Core edits are allowed only for the 33 file groups
 listed in [MIGRATION.md](MIGRATION.md). The founder decided on 2026-11-04 that
 those groups stay in core and are re-applied at each pull; they are not open
 migration work. Do not add a new core edit without a founder decision, and do
@@ -141,27 +148,45 @@ Then, in order:
    test files untouched.
 
 Do not keep our 618-line `history.ts`; upstream's split replaces it. Prove with
-the host tests, then the full offload proof below. Effort: about one day.
+the host tests, then the full offload proof below.
 
-### 5. Sandbox extraWritableRoots and ssh — 6/13
+**Done 2026-11-23 (32 files/60 hunks pull).** Upstream's `WebController.follow()`
+already builds one caller-owned `ListenerBuffer` and feeds it from an in-process
+`EventListener` plus the assistant-stream listener, and `EventListener` accepts
+that buffer. So the durable follow became a third producer instead of a rewrite
+of `follow()`:
+
+1. `src/history/durable-follow.ts` (new) owns `DurableFollow`: it opens
+   `ctx.sessionAppends`/`ctx.sessionStreams` before the opening observation, adds
+   two inputs to the shared queue, and drops frames through the opening cut
+   (`setCut(cursor)` drops events at or below the snapshot cursor and frames
+   received before it). Register the file in `tsconfig.host.json`.
+2. `web/controller.ts` opens it for `address.kind === 'session'` when this Host
+   does not run the Session, and gates promotion on `durable === undefined`, so a
+   cold followed Session is never attached to this process.
+3. `list.ts` takes `ColdActivityView` back and reads `running` from it in
+   `summarizeCold`; `index.ts` resolves `coldActivity*` in the constructor (init
+   has no `config`) and passes the activity to `ApiSessionList`.
+
+Two details the next pull will hit again: `createSessionTestRemote` is async, so
+fork host specs must `await` it, and `list-scheduling/session-search` construct
+`ApiSessionList` with the fork's three-argument signature.
+
+### 5. Sandbox extraWritableRoots and ssh — retired 2026-11-23
 
 Ours: `extraWritableRoots` on the execution policy and policy config, bound
 with `--bind-try` in bwrap, filtered for landlock, rendered in the policy
 prompt, and accepted by the remote helper schema (`68ce0b5052`).
-Upstream 0.2.2 added the same capability as `additionalWritableRoots`
-(`6b71dcad85`, hardened in `64ece4cac1`), including the SSH schema and a
-headless `--add-dir` flag. Take upstream everywhere and delete our field; do not
-keep both. Rename the moved tests (`fork/tests/sandbox-{roots,policy}.spec.ts`)
-and any deployment profile that still sets `extraWritableRoots`:
-
-```sh
-grep -rn extraWritableRoots ~/.dsh/profiles fork
-```
+Upstream now carries the capability as `additionalWritableRoots`
+(`6b71dcad85`, hardened in `64ece4cac1`) with a wider contract: session-scoped
+registrations, execution-world paths, and Windows process-confinement semantics.
+At the 2026-11-23 pull we took upstream everywhere, deleted our field, and
+renamed the moved tests (`fork/tests/sandbox-{roots,policy}.spec.ts`). The group
+is now **b** in [MIGRATION.md](MIGRATION.md): nothing of it stays in core.
 
 Upstream binds granted roots with `--bind` rather than `--bind-try`, so a grant
 that no longer exists can fail every command instead of being skipped. Test a
-resumed job after deleting its worktree before accepting the pull.
-Effort: about one hour including the config rename.
+resumed job after deleting its worktree before accepting a pull.
 
 ### 6. CLI profile and direct invocation — 0/0
 
@@ -223,8 +248,11 @@ minute.
 Run in this order; stop at the first failure.
 
 1. Scope check: `git diff --stat upstream/master..HEAD -- . ':(exclude)fork'`
-   lists only the 34 groups (and generated files).
-2. `pnpm install --frozen-lockfile` if `pnpm-lock.yaml` changed.
+   lists only the 33 kept groups (and generated files); 69 files at the
+   2026-11-23 pull.
+2. `pnpm install --store-dir .worktrees/.pnpm-store` if `pnpm-lock.yaml`
+   changed (pnpm 11 rejects `--frozen-lockfile`, and the default store is
+   outside the host sandbox).
 3. `pnpm run build:artifacts`, then `pnpm run build:check` (or `pnpm run
    typecheck`). A typecheck that resolves `@deepseek-ai/*` to the live checkout
    means the shared `node_modules` is read-only or stale, not that the merge is
@@ -262,3 +290,4 @@ and report the conflicting group; the next attempt starts from the same base.
 | Date | Upstream tip | Version | Files | Hunks | Per group (files/hunks) | Outcome |
 |---|---|---|---|---|---|---|
 | 2026-11-04 | `fcc0ad4621` | 0.2.2-rc.1 | 26 | 43 | format 0/0, persistence 1/1, jsonl 2/3, controller 6/9, sandbox+ssh 6/13, CLI 0/0, native 0/0, catalog+docs 9/16, guest 1/1 | dry run only; 2/26 files resolved (persistence, jsonl), then aborted; merged tree not built, fork tests not run |
+| 2026-11-23 | `4b399c39a6` | 0.2.3-alpha.1 | 32 | 60 | format 0/0, persistence 1/1 (+3 docs), jsonl 2/3 (+3 docs), controller 6/9, sandbox+ssh 6/13 (retired to upstream), CLI 0/0, native 0/0, catalog+docs 9/16, guest 1/1 | merged; all 32 resolved, catalogs/docs regenerated, `build:artifacts` 8/8, `build:check` 2/2, fork suite 103/103, controller+persistence+jsonl+sandbox suites pass; sandbox group retired |

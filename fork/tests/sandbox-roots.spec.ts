@@ -36,7 +36,7 @@ describe('writableRoots', () => {
   it('an extra root is granted under workspace-write only, canonical, and never under read-only', () => {
     const extra = mkdtempSync(join(tmpdir(), 'dsh-extra-'))
     roots.push(extra)
-    const policy = { workspaceRoot: process.cwd(), extraWritableRoots: [extra] }
+    const policy = { workspaceRoot: process.cwd(), additionalWritableRoots: [extra] }
     expect(writableRoots({ ...policy, mode: 'workspace-write' })).toContain(realpathSync.native(extra))
     expect(writableRoots({ ...policy, mode: 'read-only' })).toEqual([])
   })

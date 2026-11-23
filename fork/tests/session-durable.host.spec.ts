@@ -23,7 +23,8 @@ import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-j
 import type { SessionEventEntry, SessionFollowFrame, SessionSummary } from '../../packages/api/session-controller/src/types.ts'
 import { createSessionTestRemote, type TestSessionRemote } from '../../packages/api/session-controller/tests/test-remote.ts'
 import { installSessionReadTestServices } from '../../packages/api/session-controller/tests/test-remote.ts'
-import { SessionHistoryController } from '../../packages/api/session-controller/src/history.ts'
+import { HistoryController } from '../../packages/api/session-controller/src/history/controller.ts'
+import { WebController } from '../../packages/api/session-controller/src/web/controller.ts'
 
 const POLL_MS = 20
 const IDLE_MS = 30_000
@@ -55,7 +56,7 @@ async function mountHost(root: string): Promise<Host> {
   await ctx.plugin(SessionStore)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(JsonlSessionPersistence, { root, compression: 'zstd', watchPollIntervalMs: POLL_MS })
-  const remote = createSessionTestRemote(ctx, {
+  const remote = await createSessionTestRemote(ctx, {
     defaultModelSelection: () => ({ provider: 'mock', model: 'mock' }),
     cwd: root,
     coldActivityPollMs: POLL_MS,
@@ -328,7 +329,7 @@ describe('cold session durable activity', () => {
     const promoted: string[] = []
     // The controller is composed directly so the promotion decision is observable:
     // activating the Agent in this composition fails, so an attached Session is not.
-    const controller = new SessionHistoryController(ctx, (observation) => {
+    const controller = new WebController(ctx, new HistoryController(ctx), (observation) => {
       promoted.push(String(observation.header.id))
       observation[Symbol.dispose]()
     })

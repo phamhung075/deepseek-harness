@@ -51,7 +51,7 @@ async function mountHost(root: string): Promise<Host> {
   await ctx.plugin(SessionStore)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(JsonlSessionPersistence, { root, compression: 'zstd', watchPollIntervalMs: POLL_MS })
-  const remote = createSessionTestRemote(ctx, {
+  const remote = await createSessionTestRemote(ctx, {
     defaultModelSelection: () => ({ provider: 'mock', model: 'mock' }),
     cwd: root,
     coldActivityPollMs: POLL_MS,
