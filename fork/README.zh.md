@@ -13,6 +13,7 @@
 | [`offload-gui`](offload-gui/src/index.ts) | 让 offload 作业的会话在 Web GUI 中表现得与手动创建的会话一致：依据 worker 的存活文件修补列表行的 running 标志，把 prompt 与 cancel 路由到 worker socket，并转发浏览器请求 id，使持久化消息能撤销输入框的回显。 |
 | [`job-control`](job-control/src/index.ts) | 从另一个进程操控运行中的根 Agent，并暴露它持有的内容。追加到 `<session>.control.jsonl` 的行（`{"text": "..."}`）会在下一步进入 `agent.steer(...)`；attach 时已存在的行会被忽略。每次回复完成后，它从 `ctx.tokenMeter` 写出 `<session>.usage.json`（`totalTokens`、`surfaceTokens`、`nodes`、`logRevision`）。它的入口是 `.ts` 源码，因此需要源码启动（`pnpm dsh`、tsx）。 |
 | [`session-watch`](session-watch/src/index.ts) | 把另一个进程新建的已存储会话告知仪表盘：已经列过一次会话的页面无需刷新即可看到新行。它每隔 `pollIntervalMs`（默认 `5000`）重新读取已存储的会话集；对每个新身份发布列表端点会返回的 `api-session/added` 摘要。它需要 `sessionController` 与 `sessionQuery`，缺少它们时不会挂载。 |
+| [`offload-pull`](offload-pull/src/index.ts) | 注册 `/offload-pull` 斜杠命令。调用它会把 [`commands/offload-pull.md`](commands/offload-pull.md) 中的上游拉取流程交给运行中的 Agent：步骤顺序、合并规则，以及本次运行不得执行的动作。它需要 `commands`，且不修改任何上游文件。 |
 
 ## 作为 profile 组合包安装
 
@@ -30,7 +31,7 @@ link:<repo>/fork
 pnpm dsh plugin --profile <name> add link:<repo>/fork
 ```
 
-两种方式都会在 `~/.dsh/profiles/<name>/` 中运行 `pnpm add`，把依赖记录为 `link:...`，并把 `@phamhung075/dsh-fork` 追加到 `dsh.profile.bundles`。组合包会在该 profile 的每次启动时挂载，因此之后 `pnpm dsh` / `pnpm dsh web` 无需任何 flag 就会加载全部插件。`pnpm dsh --profile <name> --dump-config` 会把它们列为 `fork-live-sync`、`fork-live-writer`、`fork-job-control`、`fork-session-watch` 和 `fork-offload-gui`。
+两种方式都会在 `~/.dsh/profiles/<name>/` 中运行 `pnpm add`，把依赖记录为 `link:...`，并把 `@phamhung075/dsh-fork` 追加到 `dsh.profile.bundles`。组合包会在该 profile 的每次启动时挂载，因此之后 `pnpm dsh` / `pnpm dsh web` 无需任何 flag 就会加载全部插件。`pnpm dsh --profile <name> --dump-config` 会把它们列为 `fork-live-sync`、`fork-live-writer`、`fork-job-control`、`fork-session-watch`、`fork-offload-gui` 和 `fork-offload-pull`。
 
 link 安装直接读取本目录，因此 `fork/*/src` 下的改动会在下次启动时生效；只有 `package.json` 和 `cordis.patch.yml` 的改动需要重新安装。入口是 `.ts` 源码，因此该组合包在源码启动下运行：从仓库根目录执行 `pnpm dsh` 和 `pnpm dsh web`。
 
@@ -71,7 +72,7 @@ pnpm dsh --profile acp --patch fork/live-sync/live-sync.overlay.yml --patch fork
 - 当仪表盘打开时有作业由另一个进程启动，`session-watch` 才是关键：没有它，新行只有刷新页面后才出现，因为 controller 只宣告自己 Host 创建的会话。它发布的是列表端点自己的摘要，因此新行携带的标题、工作区、running 标志与投影和刷新后完全一致。它每个周期只做一次 header 列举，只有出现新身份时才做一次完整列表。
 - 通常不需要自己启动 ACP 子进程：`deepseek-offload` 的 bridge 会把每个 `fork/<name>/<name>.overlay.yml` 自动加到每个子进程上（`DSH_OFFLOAD_FORK_OVERLAYS=0` 可禁用它）。然后用 `dsh-offload update <jobId> "text"` 通过 control inbox 操控作业；`job-control` 会在每次 Assistant 尝试后把 `<会话日志>.usage.json` 写到会话日志旁边。
 
-要在不启动应用的情况下检查组合结果，加上 `--dump-config`，查找 `fork-live-sync`、`fork-live-writer`、`fork-job-control`、`fork-session-watch` 和 `fork-offload-gui`。
+要在不启动应用的情况下检查组合结果，加上 `--dump-config`，查找 `fork-live-sync`、`fork-live-writer`、`fork-job-control`、`fork-session-watch`、`fork-offload-gui` 和 `fork-offload-pull`。
 
 `live-writer` 通过 `/proc/locks` 读取 JSONL 后端的 `<会话目录>/session.lock`，因此只在 Linux 且锁表可读时才能观察到存活的写者；其他情况下它回答未知，Host 保留自身的呈现。会话根默认为 `$DSH_HOME/sessions`，除非组合包设置了 `sessionsRoot`；它运行时不需要任何引擎包。
 
