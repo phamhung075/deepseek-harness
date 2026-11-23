@@ -188,6 +188,12 @@ Upstream binds granted roots with `--bind` rather than `--bind-try`, so a grant
 that no longer exists can fail every command instead of being skipped. Test a
 resumed job after deleting its worktree before accepting a pull.
 
+The offload bridge that writes per-job git-root overlays lives outside this
+repository, in `deepseek-offload`'s `.agents/mcp-deepseek/server.cjs`. It names
+`additionalWritableRoots`; an overlay written before this pull names the deleted
+field and grants nothing, so a job that commits from a linked worktree is denied
+until the bridge is updated.
+
 ### 6. CLI profile and direct invocation — 0/0
 
 Ours: atomic profile-root creation and repair (`208202b31d`) and the
