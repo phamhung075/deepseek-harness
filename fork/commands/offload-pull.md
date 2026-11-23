@@ -130,6 +130,13 @@ git status --short
 - Never restart the GUI that serves `127.0.0.1:3080`. Fast-forwarding `deepseek-offload` in the live checkout is the owner's decision, and it needs `pnpm install` afterwards.
 - State which gates ran, which were skipped, and why.
 
+Once the owner has fast-forwarded, retire the previous pull's worktree so the next run starts from one worktree:
+
+```sh
+git worktree remove .worktrees/pull-<previous-tip>
+git worktree prune
+```
+
 ## Failure and rollback
 
 ```sh
