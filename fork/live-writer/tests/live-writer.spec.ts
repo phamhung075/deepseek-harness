@@ -19,10 +19,25 @@ import * as LiveWriter from '../src/index.ts'
 const roots: string[] = []
 const children: ChildProcess[] = []
 
-afterEach(async () => {
-  for (const child of children.splice(0)) {
-    if (child.exitCode === null) child.kill('SIGKILL')
+/**
+ * Kill the writer's whole process group: `flock` forks its command, and that child inherits the
+ * locked descriptor, so signalling only `flock` leaves the lock held.
+ * @param child - the detached `flock` process to stop.
+ */
+function killWriter(child: ChildProcess): void {
+  if (child.exitCode !== null) return
+  const pid = child.pid
+  if (pid === undefined) return
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // The kernel already reaped the group; the direct child needs no second signal.
+    child.kill('SIGKILL')
   }
+}
+
+afterEach(async () => {
+  for (const child of children.splice(0)) killWriter(child)
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
@@ -85,7 +100,8 @@ async function seedSession(root: string, id: string): Promise<string> {
 
 /** Hold an exclusive lock through the system `flock` utility, as a writer would. */
 async function holdLock(lock: string): Promise<void> {
-  const child = spawn('flock', ['-x', lock, 'sleep', '30'], { stdio: 'ignore' })
+  const child = spawn('flock', ['-x', lock, 'sleep', '30'], { stdio: 'ignore', detached: true })
+  child.unref()
   children.push(child)
   await new Promise(resolve => setTimeout(resolve, 150))
 }
@@ -161,7 +177,7 @@ describe('writerHolds', () => {
     expect(await LiveWriter.writerHolds(root, header('held-session'))).toBe(false)
     await holdLock(lock)
     expect(await LiveWriter.writerHolds(root, header('held-session'))).toBe(true)
-    for (const child of children.splice(0)) child.kill('SIGKILL')
+    for (const child of children.splice(0)) killWriter(child)
     await new Promise(resolve => setTimeout(resolve, 150))
     expect(await LiveWriter.writerHolds(root, header('held-session'))).toBe(false)
   })
