@@ -9,13 +9,13 @@ command by symlinking it into `~/.claude/commands/`. Update both together.
 
 ## State
 
-- Fork base: `4b399c39a6` (upstream `dsh-v0.2.3-alpha.1`, pulled 2026-11-23). The
+- Fork base: `841f76d3c5` (upstream `dsh-v0.2.3-alpha.3`, pulled 2026-11-30). The
   base is the merged-in upstream tip, also stated in [MIGRATION.md](MIGRATION.md).
   Find the previous base with `git log` on this file's history table.
-- Last pull: `4b399c39a6`, 2026-11-23. 32 conflicted files, 60 conflict hunks,
+- Last pull: `841f76d3c5`, 2026-11-30. 5 conflicted files, 5 conflict hunks,
   all resolved and verified (see the table).
-- Worktree: create one per pull, outside the live checkout. The 2026-11-23 pull
-  used `<repo>/.worktrees/pull-4b399c39a6` on branch `pull/upstream-4b399c39a6`,
+- Worktree: create one per pull, outside the live checkout. The 2026-11-30 pull
+  used `<repo>/.worktrees/pull-841f76d3c5` on branch `pull/upstream-841f76d3c5`,
   because `.worktrees/` is already ignored and host sandboxing denied writes to
   `~/w`. Never resolve conflicts in the live checkout
   `~/__projects__/deepseek-harness`; another agent serves the live GUI there. Do
@@ -308,3 +308,4 @@ and report the conflicting group; the next attempt starts from the same base.
 |---|---|---|---|---|---|---|
 | 2026-11-04 | `fcc0ad4621` | 0.2.2-rc.1 | 26 | 43 | format 0/0, persistence 1/1, jsonl 2/3, controller 6/9, sandbox+ssh 6/13, CLI 0/0, native 0/0, catalog+docs 9/16, guest 1/1 | dry run only; 2/26 files resolved (persistence, jsonl), then aborted; merged tree not built, fork tests not run |
 | 2026-11-23 | `4b399c39a6` | 0.2.3-alpha.1 | 32 | 60 | format 0/0, persistence 1/1 (+3 docs), jsonl 2/3 (+3 docs), controller 6/9, sandbox+ssh 6/13 (retired to upstream), CLI 0/0, native 0/0, catalog+docs 9/16, guest 1/1 | merged; all 32 resolved, catalogs/docs regenerated, `build:artifacts` 8/8, `build:check` 2/2, fork suite 103/103, controller+persistence+jsonl+sandbox suites pass; sandbox group retired |
+| 2026-11-30 | `841f76d3c5` | 0.2.3-alpha.3 | 5 | 5 | format 1/1, persistence 0/0, jsonl 0/0, controller 0/0, sandbox+ssh 0/0, CLI 0/0, native 0/0, catalog+docs 3/3, guest 1/1 | merged; codec anchor adapted to upstream's side-origin header tuple, guest bundle and event graphs regenerated, pairing re-recorded; `typecheck` 5/5, `build` 10/10, fork suite 107/107, seam suites 5212/5213 (the failure is upstream's own: `generation.spec.ts` fails identically on pristine `upstream/master`); merge-caused doc gates fixed (tool catalog after `pnpm clean`, pairing), three pre-existing gate failures unchanged (type-equiv, package-paths, repository-references); fork live-writer lock test fixed to kill the `flock` process group (util-linux 2.41.3) |
