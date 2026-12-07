@@ -276,7 +276,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-api-session-controller`
 
 - `inject`: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `llm` · `remoteAccess` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `typertGateway` · `workspaceRegistry`
-- `source`: [`packages/api/session-controller/src/index.ts:71`](../packages/api/session-controller/src/index.ts)
+- `source`: [`packages/api/session-controller/src/index.ts:78`](../packages/api/session-controller/src/index.ts)
 
 ```ts config-catalog
 /** Session Controller deployment policy. */
@@ -285,6 +285,12 @@ export interface Config {
   readonly nativeOpen?: never
   /** Positive integral milliseconds of list work before yielding between complete rows. */
   readonly listWorkSliceMs?: number
+  /** Cadence in milliseconds at which stored sessions are re-examined for durable appends by another process. */
+  readonly coldActivityPollMs?: number
+  /** Window in milliseconds after its last durable write in which a session this Host does not run still reports running. */
+  readonly coldActivityIdleMs?: number
+  /** Maximum such sessions observed at once. */
+  readonly coldActivityMaxSessions?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-api-session-controller -->
@@ -4142,7 +4148,7 @@ export type SessionLogCompressionLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 ## `@deepseek-ai/dsh-session-persistence-jsonl`
 
-- `source`: [`packages/session/session-persistence-jsonl/src/index.ts:107`](../packages/session/session-persistence-jsonl/src/index.ts)
+- `source`: [`packages/session/session-persistence-jsonl/src/index.ts:113`](../packages/session/session-persistence-jsonl/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config for the JSONL backend's root, physical encoding, and listing concurrency. */
@@ -4163,6 +4169,21 @@ export interface Config {
    * fingerprints). Defaults to 3.
    */
   listConcurrency?: number
+  /**
+   * Safety-net poll cadence in milliseconds for the append observer and the
+   * live-frame channel behind `ctx.sessionAppends` and `ctx.sessionStreams`. An
+   * append the platform file watcher reports is observed immediately; this
+   * interval bounds the wait when that watcher is silent or unavailable.
+   * Defaults to 500.
+   */
+  watchPollIntervalMs?: number
+  /**
+   * Maximum live-frame records one publishing Session buffers while a write is
+   * in flight. A frame arriving at the bound is dropped rather than growing
+   * memory without limit; the side channel is presentation data and the durable
+   * settlement remains the replay source. Defaults to 512.
+   */
+  streamPendingRecords?: number
 }
 
 /** Physical encoding selected for JSONL session artifacts. */
