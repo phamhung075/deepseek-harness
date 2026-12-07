@@ -157,7 +157,7 @@ These limits define where the seam's guarantees stop. They are current package c
 
 - **The seam guarantees write ownership only within one backend instance** — cross-process exclusion is provider-specific. The shipped JSONL provider adds a kernel-backed lease across instances and processes; another provider must document an equivalent guarantee or require deployments to prevent concurrent writers.
 - **A backend plugin reload under live sessions fails their writers loudly** — a reloaded backend cannot serve handles the old instance issued; writes fail until the sessions restart, and nothing silently re-adopts the logs.
-- **Only handle-acquired sessions persist** — `ctx.sessions.create` + `session/flush` alone stores nothing; agent-loop is the production acquisition point, and tests seed storage through `create`/`append`/`close`.
+- **Only handle-acquired sessions persist** — a Session's data must own a backend write handle; detached construction and `session/flush` alone store nothing, and agent-loop is the production acquisition point, while tests seed storage through `create`/`append`/`close`.
 - **No deletion or retention API** — pruning stored sessions is out-of-band backend maintenance.
 - **`list()` is unpaginated and unfiltered** — it returns every stored session's snapshot; fine for local stores, unindexed at scale.
 - **Foreign appends are observed, never buffered writes** — `ctx.sessionAppends` reports only what a writer has made durable; a consumer opens its subscription before the prefix read it continues from so nothing falls between the two, and a re-aligned subscription may replay events its consumer already saw.
