@@ -16,10 +16,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SESSION_FORMAT_VERSION, SessionSeq, SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import type { SessionFollowFrame } from '../../packages/api/session-controller/src/types.ts'
+import { holdSessionInMemory } from './hold-session.ts'
 import { createSessionTestRemote, type TestSessionRemote } from '../../packages/api/session-controller/tests/test-remote.ts'
 
 const POLL_MS = 20
@@ -166,7 +167,7 @@ describe('cold session live-frame follow', () => {
     try {
       // The Host holds this Session, so its live frames come from the bus and
       // the side channel is never opened, even though the other writer fills it.
-      host.ctx.sessions.create(SessionId('owned'), { meta: { cwd: root } })
+      await holdSessionInMemory(host.ctx, SessionId('owned'), { cwd: root })
       const iterator = host.remote.follow({
         address: { kind: 'session', sessionId: SessionId('owned') },
         assistantStream: true,

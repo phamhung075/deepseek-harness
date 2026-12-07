@@ -17,10 +17,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SESSION_FORMAT_VERSION, SessionSeq, SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import type { SessionEventEntry, SessionFollowFrame, SessionSummary } from '../../packages/api/session-controller/src/types.ts'
+import { holdSessionInMemory } from './hold-session.ts'
 import { createSessionTestRemote, type TestSessionRemote } from '../../packages/api/session-controller/tests/test-remote.ts'
 import { installSessionReadTestServices } from '../../packages/api/session-controller/tests/test-remote.ts'
 import { HistoryController } from '../../packages/api/session-controller/src/history/controller.ts'
@@ -214,7 +215,7 @@ describe('cold session durable activity', () => {
       })
       // Once it holds the Session, the in-process path is authoritative: no
       // Agent is running, so the recent durable writes no longer mark it.
-      host.ctx.sessions.create(SessionId('hosted-job'), { meta: header('hosted-job', root), seed: [] })
+      await holdSessionInMemory(host.ctx, SessionId('hosted-job'), { cwd: root, createdAt: 1000 })
       await until(async () => {
         expect(await runningOf(host.remote, 'hosted-job')).toBe(false)
       })
@@ -361,7 +362,7 @@ describe('cold session durable activity', () => {
     await seed(writer, 'owned', root, [turnStart(0), userMessage(1)])
     const host = await mountHost(root)
     try {
-      host.ctx.sessions.create(SessionId('owned'), { meta: header('owned', root), seed: [] })
+      await holdSessionInMemory(host.ctx, SessionId('owned'), { cwd: root, createdAt: 1000 })
       const controller = new AbortController()
       const frames: AsyncIterator<SessionFollowFrame> = host.remote
         .follow({ address: { kind: 'session', sessionId: SessionId('owned') } }, controller.signal)
