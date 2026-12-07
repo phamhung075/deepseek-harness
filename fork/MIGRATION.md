@@ -99,7 +99,6 @@ are still part of the kept 34.
 | From | To | Commit |
 |---|---|---|
 | `packages/sandbox/sandbox/tests/roots.spec.ts` | `fork/tests/sandbox-roots.spec.ts` | `e6d52902cf` |
-| `packages/sandbox/sandbox-policy/tests/policy.spec.ts` | `fork/tests/sandbox-policy.spec.ts` | `e6d52902cf` |
 | `packages/util/values/tests/index.spec.ts` | `fork/tests/util-values.spec.ts` | `e6d52902cf` |
 | `apps/cli/tests/profile-root.spec.ts` + fixture | `fork/tests/profile-root.spec.ts` + `fork/tests/fixtures/` | `6b98282cfe` |
 | `packages/api/session-controller/tests/session-{durable,streams}.host.spec.ts` | `fork/tests/session-*.host.spec.ts` | `6b98282cfe` |
